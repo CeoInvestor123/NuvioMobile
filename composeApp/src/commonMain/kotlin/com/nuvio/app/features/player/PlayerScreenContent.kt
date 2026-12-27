@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -192,10 +193,28 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             videoSize = videoSize,
         )
         runtime.BindPlayerRuntimeEffects()
-        runtime.RenderPlayerRuntimeUi(
-            partyPanelWidth = partyPanelWidth,
-            partyPanelInset = partyPanelInset,
-            dockPartyPanel = dockPartyPanel,
-        )
+        val castBinding = remember(runtime) {
+            NativeCastBinding(
+                request = {
+                    val url = runtime.activeSourceUrl
+                    val mime = nativeCastMime(
+                        url, runtime.activeSourceHeaders.isNotEmpty() || runtime.activeSourceResponseHeaders.isNotEmpty(),
+                        runtime.activeSourceAudioUrl != null,
+                        runtime.activeTorrentInfoHash != null || runtime.activeStream?.behaviorHints?.clearKeys != null,
+                    )
+                    mime?.let { NativeCastRequest(url, runtime.title, runtime.playbackSnapshot.positionMs, it) }
+                },
+                onLoaded = { url ->
+                    if (runtime.activeSourceUrl == url) runtime.shouldPlay = false
+                },
+            )
+        }
+        CompositionLocalProvider(LocalNativeCast provides castBinding) {
+            runtime.RenderPlayerRuntimeUi(
+                partyPanelWidth = partyPanelWidth,
+                partyPanelInset = partyPanelInset,
+                dockPartyPanel = dockPartyPanel,
+            )
+        }
     }
 }
